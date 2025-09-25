@@ -1,3 +1,4 @@
+#![deny(missing_docs)]
 //! Telemetry setup for the MPC-nodes.
 //!
 //! This module centralizes configuration and initialization of observability:
@@ -11,15 +12,18 @@
 //!
 //! Call [`initialize_tracing`] once at startup to configure tracing and metrics.
 
+use eyre::Context;
+use metrics_exporter_dogstatsd::DogStatsDBuilder;
+use secrecy::{ExposeSecret, SecretString};
 use std::net::SocketAddr;
 use std::str::FromStr;
 use std::time::Duration;
 use std::{backtrace::Backtrace, panic};
-
-use eyre::Context;
-use metrics_exporter_dogstatsd::DogStatsDBuilder;
-use secrecy::{ExposeSecret, SecretString};
 use telemetry_batteries::tracing::{TracingShutdownHandle, datadog::DatadogBattery};
+use tracing_subscriber::{
+    EnvFilter,
+    fmt::{self},
+};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 /// Configuration for telemetry (tracing + metrics) of the service.
@@ -533,18 +537,7 @@ pub fn initialize_tracing(config: &TracingConfig) -> eyre::Result<Option<Tracing
             }));
             Ok(Some(tracing_shutdown_handle))
         } else {
-            tracing_subscriber::registry()
-                .with(
-                    tracing_subscriber::fmt::layer()
-                        .with_target(false)
-                        .with_line_number(false),
-                )
-                .with(
-                    tracing_subscriber::EnvFilter::try_from_default_env()
-                        .unwrap_or_else(|_| "oprf_service=trace,warn".into()),
-                )
-                .init();
-
+            install_tracing("info");
             Ok(None)
         }
     };
@@ -554,4 +547,33 @@ pub fn initialize_tracing(config: &TracingConfig) -> eyre::Result<Option<Tracing
     }
 
     handle
+}
+
+/// Installs a local `tracing` subscriber with a formatted output layer and an environment filter.
+///
+/// This helper configures global tracing for the application by:
+/// - Building a `tracing_subscriber::fmt::Layer` with targets and line numbers disabled,
+///   producing concise logs.
+/// - Building an `EnvFilter` from either the `RUST_LOG` environment variable or the provided
+///   `env_filter` string as a fallback.
+/// - Registering the combined layers into the global `tracing_subscriber::registry`.
+///
+/// Call this once at startup to initialize tracing before any logs are emitted.
+///
+/// # Parameters
+/// - `env_filter`: Fallback filter string to use if no `RUST_LOG` environment variable is set.
+///
+/// # Panics
+/// Panics if initializing the subscriber fails (this usually happens only if another global
+/// subscriber is already set).
+pub fn install_tracing(env_filter: &str) {
+    let fmt_layer = fmt::layer().with_target(false).with_line_number(false);
+    let filter_layer = EnvFilter::try_from_default_env()
+        .or_else(|_| EnvFilter::try_new(env_filter))
+        .unwrap();
+
+    tracing_subscriber::registry()
+        .with(filter_layer)
+        .with(fmt_layer)
+        .init();
 }
