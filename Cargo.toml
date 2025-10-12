@@ -11,6 +11,6 @@ metrics-exporter-dogstatsd = "0.9.6"
 metrics-exporter-prometheus = "0.17.2"
 metrics-exporter-statsd = "0.9.0"
 secrecy = "0.10.3"
-telemetry-batteries = { git = "https://github.com/worldcoin/telemetry-batteries.git", rev = "b3db8a8100820a26bc1cc779aa4678502dc73f4a" }
+telemetry-batteries = { git = "https://github.com/worldcoin/telemetry-batteries.git", rev = "e88982a49f00c92604d63d56e29a986b40365330" }
 tracing = "0.1"
 tracing-subscriber =  "0.3" 
